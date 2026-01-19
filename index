@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光影百年：台灣電影知識大挑戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: #1a1a1a;
+            color: #e5e5e5;
+            overflow-x: hidden;
+        }
+        .cinema-gradient {
+            background: radial-gradient(circle at center, #2c3e50 0%, #000000 100%);
+        }
+        .card-glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .option-btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateX(10px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .correct {
+            background: #10b981 !important;
+            border-color: #059669 !important;
+            color: white !important;
+        }
+        .wrong {
+            background: #ef4444 !important;
+            border-color: #dc2626 !important;
+            color: white !important;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide {
+            animation: slideIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="cinema-gradient min-h-screen flex items-center justify-center p-4">
+
+    <div id="game-container" class="w-full max-w-2xl card-glass rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+        <!-- Progress Bar -->
+        <div id="progress-container" class="hidden mb-8">
+            <div class="flex justify-between text-sm mb-2 text-gray-400">
+                <span id="current-category">類別</span>
+                <span id="progress-text">1 / 10</span>
+            </div>
+            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+                <div id="progress-bar" class="bg-red-600 h-full w-0 transition-all duration-500"></div>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center py-12">
+            <div class="mb-6 text-6xl">🎬</div>
+            <h1 class="text-4xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-yellow-500">光影百年</h1>
+            <p class="text-gray-400 mb-10 text-lg">台灣電影 100 年：知識大挑戰</p>
+            <button onclick="startGame()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-12 rounded-full text-xl transition-all hover:scale-105 shadow-lg active:scale-95">
+                拉開序幕
+            </button>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden">
+            <h2 id="question-text" class="text-2xl font-bold mb-8 leading-tight">題目載入中...</h2>
+            <div id="options-container" class="space-y-4">
+                <!-- Options injected by JS -->
+            </div>
+            <div id="feedback" class="mt-8 text-center h-8 font-bold text-lg"></div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden text-center py-8">
+            <div id="result-emoji" class="text-7xl mb-6">🏆</div>
+            <h2 class="text-3xl font-bold mb-2">試映結束</h2>
+            <p id="final-score" class="text-5xl font-black text-red-500 my-6">0 / 10</p>
+            <p id="rank-name" class="text-xl text-gray-300 mb-10 font-bold italic"></p>
+            <button onclick="location.reload()" class="border-2 border-white hover:bg-white hover:text-black transition-all font-bold py-3 px-8 rounded-full">
+                再次排演
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const quizData = [
+            {
+                category: "台語片風華",
+                question: "1956年哪一部作品開啟了台語片的黃金時代，並在台北大觀戲院創下連映一個月的紀錄？",
+                options: ["《薛平貴與王寶釧》", "《王哥柳哥遊台灣》", "《地獄新娘》", "《兩相好》"],
+                correct: 0
+            },
+            {
+                category: "台灣新電影",
+                question: "1989年哪部電影獲得威尼斯影展金獅獎，是首部直面「二二八事件」的台灣電影？",
+                options: ["《光陰的故事》", "《恐怖份子》", "《悲情城市》", "《兒子的大玩偶》"],
+                correct: 2
+            },
+            {
+                category: "國際榮譽",
+                question: "李安導演的哪一部作品不僅獲得奧斯卡最佳外語片，還在全球掀起武俠美學熱潮？",
+                options: ["《推手》", "《囍宴》", "《臥虎藏龍》", "《飲食男女》"],
+                correct: 2
+            },
+            {
+                category: "當代熱門",
+                question: "2008年由魏德聖執導，創下5.3億台幣票房，被公認為台灣本土電影復興的關鍵作品是？",
+                options: ["《艋舺》", "《賽德克·巴萊》", "《海角七號》", "《那些年，我們一起追的女孩》"],
+                correct: 2
+            },
+            {
+                category: "類型片",
+                question: "1998年由王小棣執導的經典動畫，描述祖孫情與台灣民俗鬼神的作品是？",
+                options: ["《魔法阿媽》", "《幸福路上》", "《諸葛四郎》", "《廢棄之城》"],
+                correct: 0
+            },
+            {
+                category: "台灣新電影",
+                question: "楊德昌導演的遺作，並讓他獲得坎城影展最佳導演獎的作品為何？",
+                options: ["《牯嶺街少年殺人事件》", "《青梅竹馬》", "《麻將》", "《一一》"],
+                correct: 3
+            },
+            {
+                category: "當代熱門",
+                question: "2023年創下破億票房，結合「冥婚」與「刑偵」元素的動作喜劇是？",
+                options: ["《關於我和鬼變成家人的那件事》", "《當男人戀愛時》", "《孤味》", "《陽光普照》"],
+                correct: 0
+            },
+            {
+                category: "國際榮譽",
+                question: "蔡明亮導演於1994年獲得威尼斯影展金獅獎，奠定其長鏡頭美學地位的作品是？",
+                options: ["《青少年哪吒》", "《愛情萬歲》", "《河流》", "《洞》"],
+                correct: 1
+            },
+            {
+                category: "影史趣聞",
+                question: "台灣「金馬獎」的命名由來，是取自哪兩個具備戰地前線象徵意義的地理位置？",
+                options: ["金山、馬公", "金門、馬祖", "金瓜石、馬崗", "金山、馬鞍山"],
+                correct: 1
+            },
+            {
+                category: "類型片",
+                question: "2022年掀起全台恐懼，改編自高雄真人真事，打破恐怖片沈浸紀錄的作品是？",
+                options: ["《紅衣小女孩》", "《返校》", "《咒》", "《屍憶》"],
+                correct: 2
+            }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+        let canClick = true;
+
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const categoryLabel = document.getElementById('current-category');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedback = document.getElementById('feedback');
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            progressContainer.classList.remove('hidden');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const data = quizData[currentQuestion];
+            canClick = true;
+            feedback.innerText = "";
+            
+            // Update UI
+            categoryLabel.innerText = data.category;
+            progressText.innerText = `${currentQuestion + 1} / ${quizData.length}`;
+            progressBar.style.width = `${((currentQuestion + 1) / quizData.length) * 100}%`;
+            
+            questionText.innerText = data.question;
+            questionText.classList.remove('animate-slide');
+            void questionText.offsetWidth; // Trigger reflow
+            questionText.classList.add('animate-slide');
+
+            optionsContainer.innerHTML = "";
+            data.options.forEach((opt, idx) => {
+                const button = document.createElement('button');
+                button.className = "option-btn w-full text-left p-4 rounded-xl border border-white/20 card-glass hover:border-white/50 animate-slide";
+                button.style.animationDelay = `${idx * 0.1}s`;
+                button.innerText = opt;
+                button.onclick = () => checkAnswer(idx, button);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function checkAnswer(idx, btn) {
+            if (!canClick) return;
+            canClick = false;
+
+            const correct = quizData[currentQuestion].correct;
+            const buttons = optionsContainer.querySelectorAll('button');
+
+            if (idx === correct) {
+                score++;
+                btn.classList.add('correct');
+                feedback.innerText = "✨ 正確答案！";
+                feedback.style.color = "#10b981";
+            } else {
+                btn.classList.add('wrong');
+                buttons[correct].classList.add('correct');
+                feedback.innerText = "🎬 錯過了，再接再厲！";
+                feedback.style.color = "#ef4444";
+            }
+
+            setTimeout(() => {
+                currentQuestion++;
+                if (currentQuestion < quizData.length) {
+                    loadQuestion();
+                } else {
+                    showResults();
+                }
+            }, 1800);
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            progressContainer.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            
+            const finalScoreEl = document.getElementById('final-score');
+            finalScoreEl.innerText = `${score} / ${quizData.length}`;
+            
+            const rankName = document.getElementById('rank-name');
+            const emoji = document.getElementById('result-emoji');
+            
+            if (score === 10) {
+                rankName.innerText = "傳奇導演：你是台灣影史的人間活字典！";
+                emoji.innerText = "🏆";
+            } else if (score >= 8) {
+                rankName.innerText = "資深影評：你對台灣電影有著深厚的熱情！";
+                emoji.innerText = "🎬";
+            } else if (score >= 5) {
+                rankName.innerText = "狂熱影迷：你非常享受台灣電影的魅力！";
+                emoji.innerText = "🍿";
+            } else {
+                rankName.innerText = "新進觀眾：現在正是補完經典名單的好時機！";
+                emoji.innerText = "🎟️";
+            }
+        }
+    </script>
+</body>
+</html>
