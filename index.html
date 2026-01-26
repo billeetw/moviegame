@@ -1,263 +1,315 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>光影百年：台灣電影知識大挑戰</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Noto Sans TC', sans-serif;
-            background: #1a1a1a;
-            color: #e5e5e5;
-            overflow-x: hidden;
-        }
-        .cinema-gradient {
-            background: radial-gradient(circle at center, #2c3e50 0%, #000000 100%);
-        }
-        .card-glass {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .option-btn {
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .option-btn:hover:not(:disabled) {
-            transform: translateX(10px);
-            background: rgba(255, 255, 255, 0.15);
-        }
-        .correct {
-            background: #10b981 !important;
-            border-color: #059669 !important;
-            color: white !important;
-        }
-        .wrong {
-            background: #ef4444 !important;
-            border-color: #dc2626 !important;
-            color: white !important;
-        }
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-slide {
-            animation: slideIn 0.5s ease-out forwards;
-        }
-    </style>
-</head>
-<body class="cinema-gradient min-h-screen flex items-center justify-center p-4">
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  Film, Heart, Sparkles, Search, Landmark, 
+  Play, Clapperboard, Monitor, ChevronRight, 
+  RotateCcw, Share2, ExternalLink, Camera
+} from 'lucide-react';
 
-    <div id="game-container" class="w-full max-w-2xl card-glass rounded-3xl p-8 shadow-2xl relative overflow-hidden">
-        <!-- Progress Bar -->
-        <div id="progress-container" class="hidden mb-8">
-            <div class="flex justify-between text-sm mb-2 text-gray-400">
-                <span id="current-category">類別</span>
-                <span id="progress-text">1 / 10</span>
+/** * 心理測驗題目 (10題)
+ */
+const personalityQuestions = [
+  { id: 1, q: "終於放假了，如果可以穿越，你想去哪種地方旅行？", options: [{ t: "1930 年代的喫茶店", s: "romance" }, { t: "熱血的棒球場", s: "passion" }, { t: "深夜的無人校園", s: "truth" }, { t: "霧濛濛的山城", s: "deep" }] },
+  { id: 2, q: "走在路上撿到一台舊相機，洗出照片，你覺得照片裡會是？", options: [{ t: "模糊的背影", s: "truth" }, { t: "朋友勾肩搭背", s: "passion" }, { t: "戀人的合影", s: "romance" }, { t: "黑白的街道空景", s: "deep" }] },
+  { id: 3, q: "朋友失戀了哭得很慘，你會怎麼安慰他？", options: [{ t: "帶他去運動發洩", s: "passion" }, { t: "靜靜陪在他身邊", s: "deep" }, { t: "幫他分析前任缺點", s: "truth" }, { t: "帶他去看海看夜景", s: "romance" }] },
+  { id: 4, q: "看電影時，最讓你受不了的是？", options: [{ t: "結局沒交代清楚", s: "truth" }, { t: "節奏太慢想睡覺", s: "passion" }, { t: "故事太冷血沒人性", s: "deep" }, { t: "畫面太醜美感不足", s: "romance" }] },
+  { id: 5, q: "如果要挑一本書度過週末，你會選？", options: [{ t: "推理懸疑小說", s: "truth" }, { t: "熱血漫畫或傳記", s: "passion" }, { t: "現代詩集或散文", s: "romance" }, { t: "歷史小說或報導", s: "deep" }] },
+  { id: 6, q: "你覺得「正義」是什麼顏色的？", options: [{ t: "燃燒的紅色", s: "passion" }, { t: "深邃的藍色", s: "deep" }, { t: "純淨的白色", s: "truth" }, { t: "復古的褐色", s: "romance" }] },
+  { id: 7, q: "如果這世界有一種魔法，你希望是？", options: [{ t: "讀心術看穿謊言", s: "truth" }, { t: "治癒術撫平傷口", s: "deep" }, { t: "強化術無堅不摧", s: "passion" }, { t: "時光機回到美好", s: "romance" }] },
+  { id: 8, q: "眼前有一扇門被貼上了封條「禁止進入」，你會？", options: [{ t: "撕開偷看", s: "passion" }, { t: "轉身離開", s: "deep" }, { t: "找朋友商量", s: "romance" }, { t: "思考誰貼的", s: "truth" }] },
+  { id: 9, q: "你最喜歡的一種「眼淚」是？", options: [{ t: "不甘心的眼淚", s: "passion" }, { t: "感動的眼淚", s: "romance" }, { t: "流不出的眼淚", s: "deep" }, { t: "震撼的眼淚", s: "truth" }] },
+  { id: 10, q: "如果把自己人生拍成電影，片名會是？", options: [{ t: "《無所畏懼的我們》", s: "passion" }, { t: "《迷霧中的尋路人》", s: "truth" }, { t: "《寫給未來的未盡之言》", s: "deep" }, { t: "《愛與勇氣的練習曲》", s: "romance" }] }
+];
+
+const resultsData = {
+  romance: { title: "浪漫念舊的時光旅人", posterColor: "from-rose-950 via-stone-900 to-black", icon: <Heart className="w-12 h-12 text-rose-400" />, quote: "「世界再快，也要留給靈魂一場慢舞的時間。」", description: "你擁有老派的靈魂，對愛情與緣分特別敏感。你相信在混亂時代裡，依然有最純粹的情感。", classic: ["《天馬茶房》", "《那張照片裡的我們》"], upcoming: ["《天亮前的戀愛》", "《北城百畫帖》"], tags: ["復古美學", "時代記憶"], match: "深沈內斂的哲學家" },
+  passion: { title: "熱血直率的行動派", posterColor: "from-orange-950 via-stone-900 to-black", icon: <Sparkles className="w-12 h-12 text-orange-400" />, quote: "「不要想著贏，要想著不能輸！」", description: "你討厭拐彎抹角，傾向正面迎擊。你的真誠最能打動人心，是為了理想燃燒生命的類型。", classic: ["《KANO》", "《流麻溝十五號》"], upcoming: ["《甘露水》"], tags: ["理想主義", "生命燃燒"], match: "敏銳好奇的真相偵探" },
+  truth: { title: "敏銳好奇的真相偵探", posterColor: "from-cyan-950 via-stone-900 to-black", icon: <Search className="w-12 h-12 text-cyan-400" />, quote: "「真相往往藏在光照不到的陰影裡。」", description: "你喜歡動腦，不輕易相信表面事物。對於懸疑、秘密或是人性陰暗面總是充滿好奇。", classic: ["《返校》", "《大濛》", "《超級公民》"], upcoming: ["《藏畫》"], tags: ["理性洞察", "懸疑探索"], match: "熱血直率的行動派" },
+  deep: { title: "深沈內斂的哲學家", posterColor: "from-slate-900 via-stone-900 to-black", icon: <Landmark className="w-12 h-12 text-slate-400" />, quote: "「時代的風很大，但我們可以用沈默撐起一座塔。」", description: "你心思細膩，喜歡能讓你思考、看完會惆悵許久的電影。你懂得欣賞悲劇背後的美與重量。", classic: ["《悲情城市》", "《超級大國民》"], upcoming: ["《甘露水》"], tags: ["內斂思辯", "時代哀愁"], match: "浪漫念舊的時光旅人" }
+};
+
+export default function App() {
+  const [gameState, setGameState] = useState('studio_intro'); // studio_intro, welcome, quiz, loading, result
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [scores, setScores] = useState({ romance: 0, passion: 0, truth: 0, deep: 0 });
+  const [finalResult, setFinalResult] = useState(null);
+  const [composition, setComposition] = useState([]);
+  const [countdown, setCountdown] = useState(3);
+
+  // 開場動畫計時
+  useEffect(() => {
+    if (gameState === 'studio_intro') {
+      const timer = setTimeout(() => setGameState('welcome'), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [gameState]);
+
+  const handleSelect = (type) => {
+    const newScores = { ...scores, [type]: scores[type] + 1 };
+    setScores(newScores);
+    if (currentIdx < personalityQuestions.length - 1) {
+      setCurrentIdx(currentIdx + 1);
+    } else {
+      processResult(newScores);
+    }
+  };
+
+  const processResult = (finalScores) => {
+    setGameState('loading');
+    const total = 10;
+    const sorted = Object.keys(finalScores).map(k => ({
+      type: k,
+      name: resultsData[k].title.split('的')[1] || resultsData[k].title,
+      percent: Math.round((finalScores[k] / total) * 100)
+    })).sort((a,b) => b.percent - a.percent);
+    
+    setComposition(sorted);
+    setFinalResult(resultsData[sorted[0].type]);
+
+    // 倒數計時動畫
+    let count = 3;
+    const timer = setInterval(() => {
+      count -= 1;
+      setCountdown(count);
+      if (count === 0) {
+        clearInterval(timer);
+        setGameState('result');
+      }
+    }, 1000);
+  };
+
+  return (
+    <div className="min-h-screen bg-black text-stone-200 font-serif flex flex-col items-center justify-center relative overflow-hidden select-none">
+      
+      {/* 視覺濾鏡層：顆粒感與閃爍 */}
+      <div className="fixed inset-0 pointer-events-none z-[100] overflow-hidden">
+        <div className="absolute inset-0 opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] animate-pulse"></div>
+        <div className="absolute inset-0 opacity-[0.03] overflow-hidden">
+            <div className="absolute left-[20%] w-[1px] h-full bg-white animate-pulse"></div>
+            <div className="absolute left-[70%] w-[1px] h-full bg-white opacity-50"></div>
+        </div>
+        <div className="absolute inset-0 shadow-[inset_0_0_150px_rgba(0,0,0,0.9)]"></div>
+      </div>
+
+      <div className="max-w-md w-full h-[90vh] bg-stone-900 rounded shadow-2xl relative flex flex-col overflow-hidden border border-stone-800">
+        
+        {/* 電影黑框與錄影狀態 */}
+        <div className="absolute top-0 left-0 w-full h-10 bg-black z-50 flex items-center px-6 justify-between border-b border-stone-900/50">
+            <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse"></div>
+                <span className="text-[10px] text-stone-600 tracking-tighter uppercase font-sans font-bold italic">REEL_01 ● 24FPS</span>
             </div>
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
-                <div id="progress-bar" class="bg-red-600 h-full w-0 transition-all duration-500"></div>
-            </div>
+            <span className="text-[10px] text-stone-600 font-sans tracking-[0.2em] font-bold">
+                {gameState === 'quiz' ? `TAKE ${currentIdx+1}` : 'STANDBY'}
+            </span>
         </div>
 
-        <!-- Start Screen -->
-        <div id="start-screen" class="text-center py-12">
-            <div class="mb-6 text-6xl">🎬</div>
-            <h1 class="text-4xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-yellow-500">光影百年</h1>
-            <p class="text-gray-400 mb-10 text-lg">台灣電影 100 年：知識大挑戰</p>
-            <button onclick="startGame()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-12 rounded-full text-xl transition-all hover:scale-105 shadow-lg active:scale-95">
-                拉開序幕
+        {/* 1. 製片廠開場 */}
+        {gameState === 'studio_intro' && (
+          <div className="flex-grow flex flex-col items-center justify-center bg-black animate-in fade-in duration-1000">
+             <div className="space-y-4 text-center">
+                <div className="flex justify-center items-baseline gap-2">
+                    <Monitor className="w-4 h-4 text-stone-600" />
+                    <span className="text-[10px] tracking-[0.4em] text-stone-500 font-sans uppercase">A Digital Restoration</span>
+                </div>
+                <h2 className="text-2xl font-black tracking-[0.6em] text-stone-100 animate-pulse uppercase ml-[0.6em]">光影靈魂<br/>製片廠</h2>
+                <div className="w-12 h-[1px] bg-stone-800 mx-auto mt-8"></div>
+             </div>
+          </div>
+        )}
+
+        {/* 2. 歡迎畫面 */}
+        {gameState === 'welcome' && (
+          <div className="flex-grow flex flex-col items-center justify-center p-8 text-center space-y-12 animate-in zoom-in-95 duration-700">
+            <div className="space-y-6">
+              <Clapperboard className="w-24 h-24 mx-auto text-stone-600" />
+              <div className="space-y-3">
+                <p className="text-[10px] text-stone-500 tracking-[0.5em] font-sans uppercase">Director: Your Intuition</p>
+                <h1 className="text-4xl font-black tracking-tighter text-white leading-none">你的靈魂<br />像哪場台灣電影？</h1>
+              </div>
+            </div>
+            <button 
+              onClick={() => setGameState('quiz')}
+              className="group relative w-full py-5 bg-white text-black font-black text-lg tracking-[0.3em] uppercase transition-all hover:bg-stone-200 active:scale-95 overflow-hidden"
+            >
+              <span className="relative z-10">ACTION!</span>
+              <div className="absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent group-hover:left-full transition-all duration-700"></div>
             </button>
-        </div>
+            <p className="text-[10px] text-stone-600 font-sans tracking-[0.5em] uppercase italic opacity-40 italic">presented in soul-vision</p>
+          </div>
+        )}
 
-        <!-- Quiz Screen -->
-        <div id="quiz-screen" class="hidden">
-            <h2 id="question-text" class="text-2xl font-bold mb-8 leading-tight">題目載入中...</h2>
-            <div id="options-container" class="space-y-4">
-                <!-- Options injected by JS -->
+        {/* 3. 測驗階段 */}
+        {gameState === 'quiz' && (
+          <div className="flex-grow flex flex-col p-8 pt-16 space-y-8 animate-in fade-in duration-500">
+            <div className="relative w-full h-8 flex items-center px-2 bg-black/40 overflow-hidden rounded">
+                <div className="h-0.5 bg-white/10 flex-grow relative mx-4">
+                    <div 
+                        className="absolute h-full bg-white transition-all duration-500 shadow-[0_0_8px_white]" 
+                        style={{ width: `${((currentIdx + 1) / 10) * 100}%` }}
+                    ></div>
+                </div>
+                <span className="text-[10px] font-sans text-stone-500 font-bold">{currentIdx + 1} / 10</span>
             </div>
-            <div id="feedback" class="mt-8 text-center h-8 font-bold text-lg"></div>
-        </div>
+            <h2 className="text-2xl font-bold text-white leading-tight min-h-[4rem]">{personalityQuestions[currentIdx].q}</h2>
+            <div className="space-y-3 flex-grow overflow-y-auto">
+              {personalityQuestions[currentIdx].options.map((opt, i) => (
+                <button 
+                  key={i} 
+                  onClick={() => handleSelect(opt.s)} 
+                  className="w-full p-5 text-left bg-stone-800/30 border border-stone-800 hover:border-stone-400 hover:bg-stone-800 transition-all text-stone-300 text-sm active:bg-white active:text-black group flex justify-between items-center"
+                >
+                  <span>{opt.t}</span>
+                  <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-        <!-- Result Screen -->
-        <div id="result-screen" class="hidden text-center py-8">
-            <div id="result-emoji" class="text-7xl mb-6">🏆</div>
-            <h2 class="text-3xl font-bold mb-2">試映結束</h2>
-            <p id="final-score" class="text-5xl font-black text-red-500 my-6">0 / 10</p>
-            <p id="rank-name" class="text-xl text-gray-300 mb-10 font-bold italic"></p>
-            <button onclick="location.reload()" class="border-2 border-white hover:bg-white hover:text-black transition-all font-bold py-3 px-8 rounded-full">
-                再次排演
-            </button>
+        {/* 4. 計算結果動畫 */}
+        {gameState === 'loading' && (
+          <div className="flex-grow flex flex-col items-center justify-center bg-stone-950">
+             <div className="w-64 h-64 border border-stone-900 rounded-full flex items-center justify-center relative">
+                <div className="absolute inset-0 border-[2px] border-stone-800 rounded-full"></div>
+                <span className="text-9xl font-black text-white italic drop-shadow-[0_0_30px_rgba(255,255,255,0.2)] animate-ping">
+                  {countdown}
+                </span>
+             </div>
+             <p className="mt-12 text-[10px] tracking-[0.8em] text-stone-500 uppercase font-bold">Developing Film...</p>
+          </div>
+        )}
+
+        {/* 5. 結果海報頁面 */}
+        {gameState === 'result' && finalResult && (
+          <div className="flex-grow flex flex-col overflow-y-auto bg-black animate-in slide-in-from-bottom-10 duration-1000">
+            {/* 海報視覺區 */}
+            <div className={`relative min-h-[420px] flex flex-col items-center justify-end p-8 bg-gradient-to-b ${finalResult.posterColor}`}>
+              <div className="absolute top-12 flex flex-col items-center opacity-60">
+                <div className="p-4 border border-white/20 rounded-full backdrop-blur-sm">
+                    {finalResult.icon}
+                </div>
+                <div className="h-16 w-[1px] bg-gradient-to-b from-white/50 to-transparent mt-4"></div>
+              </div>
+
+              <div className="relative z-10 text-center space-y-2">
+                <p className="text-[10px] tracking-[0.5em] uppercase font-sans text-stone-400 font-bold mb-2">Soul Archetype</p>
+                <h1 className="text-4xl font-black text-white tracking-tighter leading-tight">{finalResult.title}</h1>
+                <div className="flex justify-center flex-wrap gap-2 pt-6">
+                    {finalResult.tags.map(t => <span key={t} className="text-[9px] border border-white/30 px-3 py-1 bg-white/5 backdrop-blur-md rounded text-white tracking-widest uppercase font-bold">#{t}</span>)}
+                </div>
+              </div>
+            </div>
+
+            {/* 內容詳情區 */}
+            <div className="p-10 bg-black space-y-12">
+              <div className="text-center italic border-y border-stone-900 py-8 relative">
+                <p className="text-xl text-stone-100 font-bold leading-relaxed px-4">「{finalResult.quote}」</p>
+              </div>
+
+              {/* 靈魂組成比例 */}
+              <div className="space-y-6">
+                <h4 className="text-[10px] font-sans font-black tracking-[0.4em] text-stone-500 uppercase text-center">Soul Composition</h4>
+                <div className="space-y-4">
+                    {composition.map((c, i) => (
+                        <div key={i} className="space-y-1">
+                            <div className="flex justify-between text-[10px] font-bold text-stone-500 uppercase tracking-widest">
+                                <span>{c.name}</span>
+                                <span>{c.percent}%</span>
+                            </div>
+                            <div className="h-[2px] bg-stone-900 w-full rounded-full overflow-hidden">
+                                <div 
+                                    className={`h-full ${i === 0 ? 'bg-white' : 'bg-stone-700'} transition-all duration-1000 delay-500`} 
+                                    style={{ width: `${c.percent}%` }}
+                                ></div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+              </div>
+
+              {/* 靈魂匹配 */}
+              <div className="p-5 border border-stone-900 bg-stone-950 rounded-lg flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <Heart className="w-5 h-5 text-white/20" />
+                    <div className="space-y-0.5">
+                        <p className="text-[10px] text-stone-500 font-bold tracking-widest uppercase">Soul Mate</p>
+                        <p className="text-xs text-stone-300 font-bold italic">{finalResult.match}</p>
+                    </div>
+                </div>
+                <div className="text-[10px] text-stone-700 font-sans font-bold uppercase tracking-tighter">Compatibility</div>
+              </div>
+
+              {/* 深度描述與片單 */}
+              <div className="space-y-10">
+                <div className="space-y-4">
+                  <h4 className="text-center text-[10px] font-sans font-black tracking-[0.4em] text-stone-500 uppercase">Synopsis</h4>
+                  <p className="text-sm text-stone-400 leading-[2.2] text-justify tracking-wide">{finalResult.description}</p>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-8 pt-6 border-t border-stone-900 text-xs">
+                    <div className="space-y-4">
+                        <h4 className="font-bold text-stone-600 uppercase tracking-widest flex items-center gap-2">
+                           <Camera className="w-3 h-3 text-stone-700" /> Classic
+                        </h4>
+                        <div className="space-y-2">
+                           {finalResult.classic.map(m => <p key={m} className="text-stone-300 border-l border-stone-800 pl-3">{m}</p>)}
+                        </div>
+                    </div>
+                    <div className="space-y-4">
+                        <h4 className="font-bold text-stone-600 uppercase tracking-widest flex items-center gap-2">
+                           <Sparkles className="w-3 h-3 text-stone-700" /> Upcoming
+                        </h4>
+                        <div className="space-y-2">
+                           {finalResult.upcoming.map(m => <p key={m} className="text-white italic border-l border-white/40 pl-3">{m}</p>)}
+                        </div>
+                    </div>
+                </div>
+              </div>
+
+              {/* 最終導向按鈕 */}
+              <div className="pt-16 pb-12 border-t border-stone-900 text-center">
+                <div className="text-[8px] font-sans text-stone-700 tracking-[0.2em] leading-loose uppercase mb-10">
+                    Executive Producer: YOUR MEMORY &bull; Art Director: NOSTALGIA<br/>
+                    Filmed on Location: TAIWAN HISTORY &bull; Distributed by MOVIE SOUL
+                </div>
+                
+                <div className="flex flex-col gap-3">
+                    <button 
+                        onClick={() => window.open('https://share.google/52CERVOrkSsJz97K8', '_blank')}
+                        className="w-full py-5 bg-white text-black font-black text-[10px] tracking-[0.5em] uppercase flex items-center justify-center gap-3 hover:bg-stone-200 transition-all shadow-2xl shadow-white/5 active:scale-95 group"
+                    >
+                        <ExternalLink className="w-3 h-3 group-hover:scale-110 transition-transform" /> 
+                        一起湠臺灣
+                    </button>
+                    
+                    <button 
+                        onClick={() => setGameState('welcome')} 
+                        className="w-full py-4 text-stone-600 text-[10px] tracking-widest uppercase flex items-center justify-center gap-2 hover:text-stone-400"
+                    >
+                        <RotateCcw className="w-3 h-3" /> 重製版 (REPLAY)
+                    </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 底部裝飾框 */}
+        <div className="absolute bottom-0 left-0 w-full h-10 bg-black z-50 flex items-center justify-center border-t border-stone-900/50">
+            <div className="w-24 h-1 bg-stone-950 rounded-full"></div>
         </div>
+      </div>
+
+      <footer className="mt-8 text-center text-stone-800 text-[9px] tracking-[0.8em] uppercase font-bold pointer-events-none">
+        Film Reel: Memory Lens &bull; Limited Edition
+      </footer>
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+        .animate-flicker { animation: flicker 0.1s infinite; }
+        .custom-scrollbar::-webkit-scrollbar { width: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+      `}} />
     </div>
-
-    <script>
-        const quizData = [
-            {
-                category: "台語片風華",
-                question: "1956年哪一部作品開啟了台語片的黃金時代，並在台北大觀戲院創下連映一個月的紀錄？",
-                options: ["《薛平貴與王寶釧》", "《王哥柳哥遊台灣》", "《地獄新娘》", "《兩相好》"],
-                correct: 0
-            },
-            {
-                category: "台灣新電影",
-                question: "1989年哪部電影獲得威尼斯影展金獅獎，是首部直面「二二八事件」的台灣電影？",
-                options: ["《光陰的故事》", "《恐怖份子》", "《悲情城市》", "《兒子的大玩偶》"],
-                correct: 2
-            },
-            {
-                category: "國際榮譽",
-                question: "李安導演的哪一部作品不僅獲得奧斯卡最佳外語片，還在全球掀起武俠美學熱潮？",
-                options: ["《推手》", "《囍宴》", "《臥虎藏龍》", "《飲食男女》"],
-                correct: 2
-            },
-            {
-                category: "當代熱門",
-                question: "2008年由魏德聖執導，創下5.3億台幣票房，被公認為台灣本土電影復興的關鍵作品是？",
-                options: ["《艋舺》", "《賽德克·巴萊》", "《海角七號》", "《那些年，我們一起追的女孩》"],
-                correct: 2
-            },
-            {
-                category: "類型片",
-                question: "1998年由王小棣執導的經典動畫，描述祖孫情與台灣民俗鬼神的作品是？",
-                options: ["《魔法阿媽》", "《幸福路上》", "《諸葛四郎》", "《廢棄之城》"],
-                correct: 0
-            },
-            {
-                category: "台灣新電影",
-                question: "楊德昌導演的遺作，並讓他獲得坎城影展最佳導演獎的作品為何？",
-                options: ["《牯嶺街少年殺人事件》", "《青梅竹馬》", "《麻將》", "《一一》"],
-                correct: 3
-            },
-            {
-                category: "當代熱門",
-                question: "2023年創下破億票房，結合「冥婚」與「刑偵」元素的動作喜劇是？",
-                options: ["《關於我和鬼變成家人的那件事》", "《當男人戀愛時》", "《孤味》", "《陽光普照》"],
-                correct: 0
-            },
-            {
-                category: "國際榮譽",
-                question: "蔡明亮導演於1994年獲得威尼斯影展金獅獎，奠定其長鏡頭美學地位的作品是？",
-                options: ["《青少年哪吒》", "《愛情萬歲》", "《河流》", "《洞》"],
-                correct: 1
-            },
-            {
-                category: "影史趣聞",
-                question: "台灣「金馬獎」的命名由來，是取自哪兩個具備戰地前線象徵意義的地理位置？",
-                options: ["金山、馬公", "金門、馬祖", "金瓜石、馬崗", "金山、馬鞍山"],
-                correct: 1
-            },
-            {
-                category: "類型片",
-                question: "2022年掀起全台恐懼，改編自高雄真人真事，打破恐怖片沈浸紀錄的作品是？",
-                options: ["《紅衣小女孩》", "《返校》", "《咒》", "《屍憶》"],
-                correct: 2
-            }
-        ];
-
-        let currentQuestion = 0;
-        let score = 0;
-        let canClick = true;
-
-        const startScreen = document.getElementById('start-screen');
-        const quizScreen = document.getElementById('quiz-screen');
-        const resultScreen = document.getElementById('result-screen');
-        const progressContainer = document.getElementById('progress-container');
-        const progressBar = document.getElementById('progress-bar');
-        const progressText = document.getElementById('progress-text');
-        const categoryLabel = document.getElementById('current-category');
-        const questionText = document.getElementById('question-text');
-        const optionsContainer = document.getElementById('options-container');
-        const feedback = document.getElementById('feedback');
-
-        function startGame() {
-            startScreen.classList.add('hidden');
-            quizScreen.classList.remove('hidden');
-            progressContainer.classList.remove('hidden');
-            loadQuestion();
-        }
-
-        function loadQuestion() {
-            const data = quizData[currentQuestion];
-            canClick = true;
-            feedback.innerText = "";
-            
-            // Update UI
-            categoryLabel.innerText = data.category;
-            progressText.innerText = `${currentQuestion + 1} / ${quizData.length}`;
-            progressBar.style.width = `${((currentQuestion + 1) / quizData.length) * 100}%`;
-            
-            questionText.innerText = data.question;
-            questionText.classList.remove('animate-slide');
-            void questionText.offsetWidth; // Trigger reflow
-            questionText.classList.add('animate-slide');
-
-            optionsContainer.innerHTML = "";
-            data.options.forEach((opt, idx) => {
-                const button = document.createElement('button');
-                button.className = "option-btn w-full text-left p-4 rounded-xl border border-white/20 card-glass hover:border-white/50 animate-slide";
-                button.style.animationDelay = `${idx * 0.1}s`;
-                button.innerText = opt;
-                button.onclick = () => checkAnswer(idx, button);
-                optionsContainer.appendChild(button);
-            });
-        }
-
-        function checkAnswer(idx, btn) {
-            if (!canClick) return;
-            canClick = false;
-
-            const correct = quizData[currentQuestion].correct;
-            const buttons = optionsContainer.querySelectorAll('button');
-
-            if (idx === correct) {
-                score++;
-                btn.classList.add('correct');
-                feedback.innerText = "✨ 正確答案！";
-                feedback.style.color = "#10b981";
-            } else {
-                btn.classList.add('wrong');
-                buttons[correct].classList.add('correct');
-                feedback.innerText = "🎬 錯過了，再接再厲！";
-                feedback.style.color = "#ef4444";
-            }
-
-            setTimeout(() => {
-                currentQuestion++;
-                if (currentQuestion < quizData.length) {
-                    loadQuestion();
-                } else {
-                    showResults();
-                }
-            }, 1800);
-        }
-
-        function showResults() {
-            quizScreen.classList.add('hidden');
-            progressContainer.classList.add('hidden');
-            resultScreen.classList.remove('hidden');
-            
-            const finalScoreEl = document.getElementById('final-score');
-            finalScoreEl.innerText = `${score} / ${quizData.length}`;
-            
-            const rankName = document.getElementById('rank-name');
-            const emoji = document.getElementById('result-emoji');
-            
-            if (score === 10) {
-                rankName.innerText = "傳奇導演：你是台灣影史的人間活字典！";
-                emoji.innerText = "🏆";
-            } else if (score >= 8) {
-                rankName.innerText = "資深影評：你對台灣電影有著深厚的熱情！";
-                emoji.innerText = "🎬";
-            } else if (score >= 5) {
-                rankName.innerText = "狂熱影迷：你非常享受台灣電影的魅力！";
-                emoji.innerText = "🍿";
-            } else {
-                rankName.innerText = "新進觀眾：現在正是補完經典名單的好時機！";
-                emoji.innerText = "🎟️";
-            }
-        }
-    </script>
-</body>
-</html>
+  );
+}
